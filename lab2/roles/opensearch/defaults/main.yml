@@ -64,17 +64,7 @@ opensearch_logs_template_name: logs
 opensearch_logs_template_priority: 200
 # На одном узле реплики разместить негде: с 1 репликой кластер был бы yellow
 opensearch_logs_template_replicas: "0"
-# Поля заданы заранее, а dynamic: false не даёт записи менять маппинг.
-# Иначе роли записи понадобилось бы право indices:admin/mapping/put.
-opensearch_logs_template_mappings:
-  dynamic: false
-  properties:
-    "@timestamp":
-      type: date
-    message:
-      type: text
-    level:
-      type: keyword
+# Тело шаблона (поля и маппинг) лежит в templates/logs-index-template.json.j2
 
 # ---------- Ролевая модель (Security REST API) ----------
 opensearch_security_roles:

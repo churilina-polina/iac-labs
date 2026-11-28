@@ -73,8 +73,6 @@ argument_specs:
         type: int
       opensearch_logs_template_replicas:
         type: str
-      opensearch_logs_template_mappings:
-        type: dict
       opensearch_security_roles:
         type: list
         elements: dict

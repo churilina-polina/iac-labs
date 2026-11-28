@@ -31,6 +31,8 @@ lab2/
     ├── tasks/
     │   ├── data_stream.yml         # новое: шаблон индекса и data stream logs
     │   └── security.yml            # новое: роли, пользователи, role mapping
+    ├── templates/
+    │   └── logs-index-template.json.j2  # новое: тело шаблона индекса для logs
     └── molecule/default/           # новое: сценарий Molecule
         ├── molecule.yml            # последовательность шагов и настройки
         ├── create.yml, destroy.yml # VM через Lima
@@ -54,6 +56,8 @@ lab2/
 
 **Шаблон индекса** `logs` задаёт для data stream `logs` поле времени `@timestamp`, 0 реплик (на одном узле их негде разместить) и заранее описанные поля `@timestamp`, `message`, `level`. Настройка `dynamic: false` означает, что новые поля сохраняются в документе, но не меняют маппинг. Так роли записи не нужно право администрирования индекса `indices:admin/mapping/put`.
 
+Тело шаблона хранится как Jinja2-шаблон [logs-index-template.json.j2](roles/opensearch/templates/logs-index-template.json.j2), так же как конфиги OpenSearch. Роль рендерит его и отправляет в `PUT _index_template`. В defaults остались только значения, которые подставляются в шаблон: имя data stream, приоритет и число реплик.
+
 ### Новые параметры роли
 
 | Параметр | По умолчанию | Зачем |
@@ -62,7 +66,6 @@ lab2/
 | `opensearch_logs_template_name` | `logs` | Имя шаблона индекса |
 | `opensearch_logs_template_priority` | `200` | Выше встроенных шаблонов, чтобы при совпадении паттернов применялся этот |
 | `opensearch_logs_template_replicas` | `"0"` | На одном узле с одной репликой кластер был бы `yellow`. На нескольких узлах значение стоит увеличить |
-| `opensearch_logs_template_mappings` | поля выше, `dynamic: false` | Набор полей зависит от приложения, поэтому меняется без правки задач |
 | `opensearch_security_roles` | три роли выше | Модель прав можно менять без правки задач |
 | `opensearch_security_users` | три пользователя выше | Имя, пароль и роль каждого пользователя |
 | `opensearch_logs_writer_password`, `opensearch_logs_reader_password`, `opensearch_cluster_admin_password` | `""` (обязательны) | Значений по умолчанию нет намеренно: без явно заданного пароля роль останавливается на preflight-проверке |
