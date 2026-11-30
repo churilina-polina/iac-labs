@@ -8,7 +8,7 @@ import (
 )
 
 type statistics struct {
-	Count int
+	Count   int
 	Sum     int64
 	Min     int64
 	Max     int64
@@ -43,7 +43,7 @@ func calculateStats(numbers []int64) (statistics, error) {
 			(number < 0 && stats.Sum < math.MinInt64-number) {
 			return statistics{}, errors.New("промежуточная сумма выходит за диапазон int64")
 		}
-		stats.Sum+=number
+		stats.Sum += number
 		if number < stats.Min {
 			stats.Min = number
 		}
@@ -51,6 +51,6 @@ func calculateStats(numbers []int64) (statistics, error) {
 			stats.Max = number
 		}
 	}
-	stats.Average=float64(stats.Sum)/float64(stats.Count)
+	stats.Average = float64(stats.Sum) / float64(stats.Count)
 	return stats, nil
 }
