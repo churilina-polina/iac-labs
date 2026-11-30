@@ -1,0 +1,75 @@
+# Лабораторная работа №4: CI/CD для Go-приложения (базовый уровень воркшопа inview 04-ci-cd)
+name: lab4 CI/CD
+
+on:
+  push:
+    paths:
+      - "lab4/**"
+      - ".github/workflows/lab4-ci.yml"
+  workflow_dispatch:
+
+# Глобальная переменная: путь к собираемому бинарнику (задание 3)
+env:
+  BUILD_PATH: bin/stats
+
+defaults:
+  run:
+    working-directory: lab4
+
+jobs:
+  # Stage test: тесты приложения
+  test:
+    runs-on: ubuntu-latest
+    container: golang:1.25-alpine
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: go test -v ./...
+
+  # Stage test: проверка форматирования. Ошибка не должна блокировать сборку,
+  # аналог allow_failure: true в GitLab CI
+  format:
+    runs-on: ubuntu-latest
+    container: golang:1.25-alpine
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show unformatted files
+        run: gofmt -l .
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
+
+  # Stage build: начинается только после успешных тестов
+  build:
+    runs-on: ubuntu-latest
+    container: golang:1.25-alpine
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: go build -o "$BUILD_PATH" .
+      - name: Save binary as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stats
+          path: lab4/${{ env.BUILD_PATH }}
+          retention-days: 7
+
+  # Stage deploy: запуск собранного бинарника из артефакта, без пересборки.
+  # В основной ветке environment production требует ручного подтверждения,
+  # в остальных ветках job выполняется автоматически.
+  deploy:
+    runs-on: ubuntu-latest
+    container: alpine:3.21
+    needs: build
+    environment: ${{ github.ref_name == github.event.repository.default_branch && 'production' || 'development' }}
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: stats
+          path: lab4/bin
+      - name: Run application
+        run: |
+          chmod +x "$BUILD_PATH"
+          ./"$BUILD_PATH" 10 20 30 40
