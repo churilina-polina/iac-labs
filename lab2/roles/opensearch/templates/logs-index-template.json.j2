@@ -1,0 +1,28 @@
+{# {{ ansible_managed }} #}
+{# Тело запроса PUT _index_template для data stream логов.
+   Поля описаны заранее, а "dynamic": false не даёт записи менять маппинг:
+   иначе роли записи понадобилось бы право indices:admin/mapping/put. #}
+{
+  "index_patterns": ["{{ opensearch_logs_data_stream }}"],
+  "priority": {{ opensearch_logs_template_priority | int }},
+  "data_stream": {
+    "timestamp_field": {
+      "name": "@timestamp"
+    }
+  },
+  "template": {
+    "settings": {
+      "index": {
+        "number_of_replicas": "{{ opensearch_logs_template_replicas }}"
+      }
+    },
+    "mappings": {
+      "dynamic": false,
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "message": { "type": "text" },
+        "level": { "type": "keyword" }
+      }
+    }
+  }
+}
