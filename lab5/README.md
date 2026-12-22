@@ -9,7 +9,7 @@
 | Управляющая машина | MacBook (Apple Silicon, arm64), macOS 27 |
 | Инструменты | ansible-core 2.19, ansible-lint 26.10 в venv (`iac-labs/.venv`), OPA 1.23.3 (`brew install opa`) для `opa test` |
 | Целевая машина | VM Ubuntu 24.04 LTS (aarch64) в [Lima](https://lima-vm.io), 4 vCPU / 8 GB RAM / 30 GB диска |
-| OpenSearch | 3.8.0 с security plugin, роль из [второй лабы](../lab2/) |
+| OpenSearch | 3.8.0 с security plugin, роль из [второй лабы](https://github.com/churilina-polina/iac-labs/tree/lab2/lab2) |
 | OPA | 1.23.3, статический бинарник linux/arm64 как systemd-сервис на той же VM |
 
 Роль `opensearch` скопирована из второй лабы без изменений вместе с моделью прав из отдельных файлов (`templates/security/`). Без Molecule: здесь он не нужен, а сами роли уже проверены там. Dashboards выключен (`opensearch_dashboards_enabled: false`), для проверки ролей он не нужен.
