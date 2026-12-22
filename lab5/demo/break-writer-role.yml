@@ -1,0 +1,28 @@
+---
+# Демонстрация: вручную меняем роль logs_writer в OpenSearch в обход Ansible,
+# добавляя ей право чтения. После выгрузки данных (--tags opa_data) OPA должен
+# найти нарушение, а обычный прогон site.yml вернёт роль к описанию из roles.yml.
+- name: Break logs_writer role directly in OpenSearch
+  hosts: opensearch
+  become: true
+  tasks:
+    - name: Add read permission to logs_writer via Security REST API
+      ansible.builtin.uri:
+        url: "https://127.0.0.1:9200/_plugins/_security/api/roles/logs_writer"
+        method: PUT
+        url_username: admin
+        url_password: "{{ opensearch_admin_password }}"
+        force_basic_auth: true
+        validate_certs: false
+        status_code: [200, 201]
+        body_format: json
+        body:
+          cluster_permissions:
+            - "indices:data/write/bulk"
+          index_permissions:
+            - index_patterns: ["logs"]
+              allowed_actions:
+                - "indices:data/write/index"
+                - "indices:data/write/bulk*"
+                - read
+      changed_when: true

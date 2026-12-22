@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: opa
+  namespace: churilina
+  author: Polina Churilina
+  description: Установка Open Policy Agent как systemd-сервиса, политики Rego и данные ролей из OpenSearch
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions: [jammy, noble]
+    - name: Debian
+      versions: [bookworm]
+  galaxy_tags: [opa, rego, policy, opensearch]
+
+dependencies: []

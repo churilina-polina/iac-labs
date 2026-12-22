@@ -1,0 +1,38 @@
+---
+- name: Check supported architecture
+  ansible.builtin.assert:
+    that: ansible_facts['architecture'] in opa_arch_map
+    fail_msg: "OPA не собирается для архитектуры {{ ansible_facts['architecture'] }}"
+    quiet: true
+
+- name: Create OPA system user
+  ansible.builtin.user:
+    name: "{{ opa_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: /nonexistent
+    create_home: false
+
+# Контрольная сумма берётся из файла .sha256 рядом с бинарником в релизе
+- name: Download OPA binary
+  ansible.builtin.get_url:
+    url: "{{ opa_download_url }}"
+    checksum: "sha256:{{ opa_download_url }}.sha256"
+    dest: "{{ opa_binary_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart opa
+
+- name: Create OPA directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ opa_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ opa_conf_dir }}", mode: "0755" }
+    - { path: "{{ opa_policies_dir }}", mode: "0755" }
+    # В данных лежат описания ролей, читать их может только сам OPA
+    - { path: "{{ opa_data_dir }}", mode: "0750" }

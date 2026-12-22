@@ -1,0 +1,31 @@
+# Роли security plugin в формате roles.yml OpenSearch.
+# Роль читает этот файл и применяет каждую роль через Security REST API (PUT .../roles/<имя>).
+# Свой набор файлов можно передать через opensearch_security_config_dir.
+
+# Только запись в data stream. Кластерное indices:data/write/bulk обязательно:
+# без него плагин безопасности отклоняет даже запись одного документа.
+logs_writer:
+  cluster_permissions:
+    - "indices:data/write/bulk"
+  index_permissions:
+    - index_patterns:
+        - "{{ opensearch_logs_data_stream }}"
+      allowed_actions:
+        - "indices:data/write/index"
+        - "indices:data/write/bulk*"
+
+# Только чтение индексов logs*
+logs_reader:
+  cluster_permissions: []
+  index_permissions:
+    - index_patterns:
+        - "logs*"
+      allowed_actions:
+        - read
+
+# Информация о кластере и изменение настроек, без доступа к данным индексов
+cluster_admin:
+  cluster_permissions:
+    - cluster_monitor
+    - "cluster:admin/settings/update"
+  index_permissions: []

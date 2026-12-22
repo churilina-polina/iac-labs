@@ -1,0 +1,19 @@
+---
+- name: Wait for OPA health endpoint
+  ansible.builtin.uri:
+    url: "{{ opa_api_url }}/health"
+  register: opa_health
+  until: opa_health.status == 200
+  retries: 15
+  delay: 2
+
+# После записи файлов OPA перечитывает их не мгновенно, поэтому тоже ждём
+- name: Check that OpenSearch data is loaded
+  ansible.builtin.uri:
+    url: "{{ opa_api_url }}/v1/data/opensearch/{{ item }}"
+  register: opa_loaded
+  until: opa_loaded.json.result is defined and opa_loaded.json.result | length > 0
+  retries: 15
+  delay: 2
+  loop: "{{ opa_opensearch_exports.keys() | list }}"
+  when: opa_opensearch_sync

@@ -1,0 +1,24 @@
+---
+- name: Install OPA binary and user
+  ansible.builtin.import_tasks: install.yml
+  tags: [opa, install]
+
+- name: Deploy Rego policies
+  ansible.builtin.import_tasks: policies.yml
+  tags: [opa, policies]
+
+- name: Export security config from OpenSearch to OPA data
+  ansible.builtin.import_tasks: opensearch_data.yml
+  when: opa_opensearch_sync
+  tags: [opa, opa_data]
+
+- name: Configure and start OPA service
+  ansible.builtin.import_tasks: service.yml
+  tags: [opa, service]
+
+- name: Flush pending restarts before verification
+  ansible.builtin.meta: flush_handlers
+
+- name: Verify OPA API
+  ansible.builtin.import_tasks: verify.yml
+  tags: [opa, verify]

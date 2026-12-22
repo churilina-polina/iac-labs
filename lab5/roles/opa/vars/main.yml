@@ -1,0 +1,22 @@
+---
+# Внутренние значения роли, менять не нужно
+opa_user: opa
+opa_binary_path: /usr/local/bin/opa
+opa_conf_dir: /etc/opa
+opa_policies_dir: /etc/opa/policies
+opa_data_dir: /var/lib/opa/data
+# Префикс, под которым файлы из opa_data_dir видны в политиках: data.opensearch.*
+opa_data_prefix: opensearch
+
+opa_arch_map:
+  aarch64: arm64_static
+  x86_64: amd64_static
+opa_download_url: >-
+  https://github.com/open-policy-agent/opa/releases/download/v{{ opa_version }}/opa_linux_{{ opa_arch_map[ansible_facts['architecture']] }}
+
+opa_api_url: "http://{{ opa_listen_address }}:{{ opa_port }}"
+
+# Что выгружаем из Security REST API: имя каталога в data -> путь API
+opa_opensearch_exports:
+  roles: /_plugins/_security/api/roles
+  action_groups: /_plugins/_security/api/actiongroups
