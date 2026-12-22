@@ -1,0 +1,85 @@
+---
+# Все PUT выполняются только при расхождении с текущим состоянием (сравниваем с GET),
+# поэтому повторный прогон роли даёт changed=0.
+- name: Manage security model as admin
+  module_defaults:
+    ansible.builtin.uri:
+      url_username: admin
+      url_password: "{{ opensearch_admin_password }}"
+      force_basic_auth: true
+      validate_certs: false
+  block:
+    - name: Get current security roles
+      ansible.builtin.uri:
+        url: "{{ opensearch_security_api_url }}/roles"
+      register: opensearch_current_roles
+
+    - name: Create or update security roles from roles file
+      ansible.builtin.uri:
+        url: "{{ opensearch_security_api_url }}/roles/{{ item.key }}"
+        method: PUT
+        status_code: [200, 201]
+        body_format: json
+        body:
+          cluster_permissions: "{{ item.value.cluster_permissions | default([]) }}"
+          index_permissions: "{{ item.value.index_permissions | default([]) }}"
+      changed_when: true
+      loop: "{{ opensearch_security_roles | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      # API дополняет index_permissions пустыми fls и masked_fields, для сравнения добавляем их и мы
+      when: >-
+        item.key not in opensearch_current_roles.json
+        or opensearch_current_roles.json[item.key].cluster_permissions != item.value.cluster_permissions | default([])
+        or opensearch_current_roles.json[item.key].index_permissions
+        != item.value.index_permissions | default([]) | map('combine', {'fls': [], 'masked_fields': []}) | list
+
+    # Хеш пароля сравнить нельзя, поэтому проверяем, что с этим паролем можно войти.
+    # 401 означает, что пользователя нет или пароль другой, тогда пользователя надо записать.
+    - name: Check whether users can log in with configured passwords
+      ansible.builtin.uri:
+        url: "{{ opensearch_api_url }}/_plugins/_security/authinfo"
+        url_username: "{{ item.key }}"
+        url_password: "{{ item.value.password }}"
+        status_code: [200, 401]
+      register: opensearch_users_login
+      loop: "{{ opensearch_security_internal_users | dict2items }}"
+      no_log: true
+
+    - name: Create or update users from internal users file
+      ansible.builtin.uri:
+        url: "{{ opensearch_security_api_url }}/internalusers/{{ item.item.key }}"
+        method: PUT
+        status_code: [200, 201]
+        body_format: json
+        body:
+          password: "{{ item.item.value.password }}"
+      changed_when: true
+      loop: "{{ opensearch_users_login.results }}"
+      when: item.status == 401
+      no_log: true
+
+    - name: Get current role mappings
+      ansible.builtin.uri:
+        url: "{{ opensearch_security_api_url }}/rolesmapping"
+      register: opensearch_current_mappings
+
+    - name: Create or update role mappings from roles mapping file
+      ansible.builtin.uri:
+        url: "{{ opensearch_security_api_url }}/rolesmapping/{{ item.key }}"
+        method: PUT
+        status_code: [200, 201]
+        body_format: json
+        body:
+          users: "{{ item.value.users | default([]) }}"
+          backend_roles: "{{ item.value.backend_roles | default([]) }}"
+          hosts: "{{ item.value.hosts | default([]) }}"
+      changed_when: true
+      loop: "{{ opensearch_security_roles_mapping | dict2items }}"
+      loop_control:
+        label: "{{ item.key }} -> {{ item.value.users | default([]) | join(', ') }}"
+      when: >-
+        item.key not in opensearch_current_mappings.json
+        or opensearch_current_mappings.json[item.key].users != item.value.users | default([])
+        or opensearch_current_mappings.json[item.key].backend_roles != item.value.backend_roles | default([])
+        or opensearch_current_mappings.json[item.key].hosts != item.value.hosts | default([])
