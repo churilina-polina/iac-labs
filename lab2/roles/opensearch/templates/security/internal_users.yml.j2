@@ -1,0 +1,12 @@
+# Внутренние пользователи security plugin в формате internal_users.yml OpenSearch.
+# Сами пароли сюда не пишутся: они берутся из переменных (vault или -e).
+# to_json экранирует спецсимволы, чтобы пароль оставался корректной строкой YAML.
+
+logs_writer_user:
+  password: {{ opensearch_logs_writer_password | to_json }}
+
+logs_reader_user:
+  password: {{ opensearch_logs_reader_password | to_json }}
+
+cluster_admin_user:
+  password: {{ opensearch_cluster_admin_password | to_json }}

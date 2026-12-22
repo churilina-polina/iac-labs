@@ -67,21 +67,11 @@ opensearch_logs_template_replicas: "0"
 # Тело шаблона (поля и маппинг) лежит в templates/logs-index-template.json.j2
 
 # ---------- Ролевая модель (Security REST API) ----------
-# Роли описаны в отдельном файле в формате roles.yml OpenSearch.
-# Это шаблон роли (templates/security/roles.yml.j2) или абсолютный путь к своему файлу.
-opensearch_security_roles_file: security/roles.yml.j2
-
-# У каждого пользователя своя роль, сопоставление создаётся через role mapping
-opensearch_security_users:
-  - name: logs_writer_user
-    password: "{{ opensearch_logs_writer_password }}"
-    role: logs_writer
-  - name: logs_reader_user
-    password: "{{ opensearch_logs_reader_password }}"
-    role: logs_reader
-  - name: cluster_admin_user
-    password: "{{ opensearch_cluster_admin_password }}"
-    role: cluster_admin
+# Роли, пользователи и их сопоставление описаны в отдельных файлах в формате
+# security plugin OpenSearch: roles.yml.j2, internal_users.yml.j2, roles_mapping.yml.j2.
+# По умолчанию это шаблоны роли (templates/security), можно указать свой каталог
+# с теми же тремя файлами (абсолютный путь).
+opensearch_security_config_dir: security
 
 # Пароли задаются в vault или при запуске (-e), значений по умолчанию нет намеренно
 opensearch_logs_writer_password: ""

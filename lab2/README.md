@@ -33,7 +33,10 @@ lab2/
     │   └── security.yml            # новое: роли, пользователи, role mapping
     ├── templates/
     │   ├── logs-index-template.json.j2  # новое: тело шаблона индекса для logs
-    │   └── security/roles.yml.j2   # новое: роли security plugin в формате roles.yml
+    │   └── security/               # новое: модель прав в формате security plugin
+    │       ├── roles.yml.j2            # роли
+    │       ├── internal_users.yml.j2   # пользователи (пароли из vault)
+    │       └── roles_mapping.yml.j2    # какой пользователь в какой роли
     └── molecule/default/           # новое: сценарий Molecule
         ├── molecule.yml            # последовательность шагов и настройки
         ├── create.yml, destroy.yml # VM через Lima
@@ -53,7 +56,13 @@ lab2/
 | `logs_reader` | `logs_reader_user` | нет | `logs*`: `read` |
 | `cluster_admin` | `cluster_admin_user` | `cluster_monitor`, `cluster:admin/settings/update` | нет |
 
-Роли описаны в отдельном файле [roles.yml.j2](roles/opensearch/templates/security/roles.yml.j2) в том же формате, что и `roles.yml` у security plugin OpenSearch. Роль рендерит этот файл, сравнивает каждую роль с тем, что уже есть в кластере, и через `PUT _plugins/_security/api/roles/<имя>` применяет только те, что отличаются. Чтобы задать свой набор ролей, достаточно указать путь к своему файлу в `opensearch_security_roles_file`, задачи менять не нужно. Перед запуском preflight проверяет, что роль каждого пользователя есть в этом файле.
+Вся модель прав лежит в отдельных файлах в каталоге [templates/security](roles/opensearch/templates/security), в тех же форматах, что и конфигурация security plugin OpenSearch:
+
+- [roles.yml.j2](roles/opensearch/templates/security/roles.yml.j2) — роли и их права;
+- [internal_users.yml.j2](roles/opensearch/templates/security/internal_users.yml.j2) — пользователи. Паролей в файле нет, они подставляются из переменных, то есть из vault;
+- [roles_mapping.yml.j2](roles/opensearch/templates/security/roles_mapping.yml.j2) — какой пользователь в какой роли.
+
+Роль рендерит эти файлы, сравнивает каждый объект с тем, что уже есть в кластере, и через Security REST API (`roles`, `internalusers`, `rolesmapping`) применяет только то, что отличается. Чтобы задать свою модель прав, достаточно указать в `opensearch_security_config_dir` свой каталог с этими тремя файлами, задачи менять не нужно. Перед запуском preflight проверяет, что пароли заданы, а каждая роль и каждый пользователь из `roles_mapping.yml` есть в двух других файлах.
 
 **Почему у роли записи есть кластерное право.** `indices:data/write/bulk` здесь обязательно: без него плагин безопасности отклоняет даже запись одного документа (ответ 403). Читать данные и управлять кластером оно не позволяет, и сценарий 1 это проверяет.
 
@@ -69,8 +78,7 @@ lab2/
 | `opensearch_logs_template_name` | `logs` | Имя шаблона индекса |
 | `opensearch_logs_template_priority` | `200` | Выше встроенных шаблонов, чтобы при совпадении паттернов применялся этот |
 | `opensearch_logs_template_replicas` | `"0"` | На одном узле с одной репликой кластер был бы `yellow`. На нескольких узлах значение стоит увеличить |
-| `opensearch_security_roles_file` | `security/roles.yml.j2` | Файл с ролями в формате `roles.yml`: шаблон из роли или абсолютный путь к своему файлу |
-| `opensearch_security_users` | три пользователя выше | Имя, пароль и роль каждого пользователя |
+| `opensearch_security_config_dir` | `security` | Каталог с `roles.yml.j2`, `internal_users.yml.j2`, `roles_mapping.yml.j2`: шаблоны из роли или абсолютный путь к своему каталогу |
 | `opensearch_logs_writer_password`, `opensearch_logs_reader_password`, `opensearch_cluster_admin_password` | `""` (обязательны) | Значений по умолчанию нет намеренно: без явно заданного пароля роль останавливается на preflight-проверке |
 
 Параметры из первой лабы описаны в [её отчёте](../lab1/README.md#параметры-роли).

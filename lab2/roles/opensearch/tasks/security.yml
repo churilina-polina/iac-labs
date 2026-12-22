@@ -39,21 +39,21 @@
     - name: Check whether users can log in with configured passwords
       ansible.builtin.uri:
         url: "{{ opensearch_api_url }}/_plugins/_security/authinfo"
-        url_username: "{{ item.name }}"
-        url_password: "{{ item.password }}"
+        url_username: "{{ item.key }}"
+        url_password: "{{ item.value.password }}"
         status_code: [200, 401]
       register: opensearch_users_login
-      loop: "{{ opensearch_security_users }}"
+      loop: "{{ opensearch_security_internal_users | dict2items }}"
       no_log: true
 
-    - name: Create or update users
+    - name: Create or update users from internal users file
       ansible.builtin.uri:
-        url: "{{ opensearch_security_api_url }}/internalusers/{{ item.item.name }}"
+        url: "{{ opensearch_security_api_url }}/internalusers/{{ item.item.key }}"
         method: PUT
         status_code: [200, 201]
         body_format: json
         body:
-          password: "{{ item.item.password }}"
+          password: "{{ item.item.value.password }}"
       changed_when: true
       loop: "{{ opensearch_users_login.results }}"
       when: item.status == 401
@@ -64,19 +64,22 @@
         url: "{{ opensearch_security_api_url }}/rolesmapping"
       register: opensearch_current_mappings
 
-    - name: Map each user to its role
+    - name: Create or update role mappings from roles mapping file
       ansible.builtin.uri:
-        url: "{{ opensearch_security_api_url }}/rolesmapping/{{ item.role }}"
+        url: "{{ opensearch_security_api_url }}/rolesmapping/{{ item.key }}"
         method: PUT
         status_code: [200, 201]
         body_format: json
         body:
-          users:
-            - "{{ item.name }}"
+          users: "{{ item.value.users | default([]) }}"
+          backend_roles: "{{ item.value.backend_roles | default([]) }}"
+          hosts: "{{ item.value.hosts | default([]) }}"
       changed_when: true
-      loop: "{{ opensearch_security_users }}"
+      loop: "{{ opensearch_security_roles_mapping | dict2items }}"
       loop_control:
-        label: "{{ item.name }} -> {{ item.role }}"
+        label: "{{ item.key }} -> {{ item.value.users | default([]) | join(', ') }}"
       when: >-
-        item.role not in opensearch_current_mappings.json
-        or opensearch_current_mappings.json[item.role].users != [item.name]
+        item.key not in opensearch_current_mappings.json
+        or opensearch_current_mappings.json[item.key].users != item.value.users | default([])
+        or opensearch_current_mappings.json[item.key].backend_roles != item.value.backend_roles | default([])
+        or opensearch_current_mappings.json[item.key].hosts != item.value.hosts | default([])

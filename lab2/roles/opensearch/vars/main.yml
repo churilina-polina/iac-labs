@@ -30,5 +30,7 @@ opensearch_dashboards_url: "http://127.0.0.1:{{ opensearch_dashboards_port }}"
 opensearch_security_api_url: "{{ opensearch_api_url }}/_plugins/_security/api"
 # Тело запроса к _index_template собирается из Jinja2-шаблона роли
 opensearch_logs_template: "{{ lookup('ansible.builtin.template', 'logs-index-template.json.j2') | from_json }}"
-# Роли из файла opensearch_security_roles_file: словарь имя роли -> права
-opensearch_security_roles: "{{ lookup('ansible.builtin.template', opensearch_security_roles_file) | from_yaml }}"
+# Модель прав из файлов в opensearch_security_config_dir
+opensearch_security_roles: "{{ lookup('ansible.builtin.template', opensearch_security_config_dir ~ '/roles.yml.j2') | from_yaml }}"
+opensearch_security_internal_users: "{{ lookup('ansible.builtin.template', opensearch_security_config_dir ~ '/internal_users.yml.j2') | from_yaml }}"
+opensearch_security_roles_mapping: "{{ lookup('ansible.builtin.template', opensearch_security_config_dir ~ '/roles_mapping.yml.j2') | from_yaml }}"

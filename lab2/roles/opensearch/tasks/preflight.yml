@@ -33,20 +33,24 @@
 
 - name: Assert passwords are set for security users
   ansible.builtin.assert:
-    that: item.password | length > 0
-    fail_msg: "Не задан пароль пользователя {{ item.name }} (vault или -e)"
+    that: item.value.password | length > 0
+    fail_msg: "Не задан пароль пользователя {{ item.key }} (vault или -e)"
     quiet: true
-  loop: "{{ opensearch_security_users }}"
+  loop: "{{ opensearch_security_internal_users | dict2items }}"
   loop_control:
-    label: "{{ item.name }}"
+    label: "{{ item.key }}"
   when: opensearch_security_enabled
 
-- name: Assert every user is assigned a role from the roles file
+- name: Assert role mappings refer to known roles and users
   ansible.builtin.assert:
-    that: item.role in opensearch_security_roles
-    fail_msg: "Роли {{ item.role }} пользователя {{ item.name }} нет в {{ opensearch_security_roles_file }}"
+    that:
+      - item.key in opensearch_security_roles
+      - item.value.users | default([]) | difference(opensearch_security_internal_users.keys()) | length == 0
+    fail_msg: >-
+      В roles_mapping.yml роль {{ item.key }} должна быть в roles.yml,
+      а её пользователи в internal_users.yml
     quiet: true
-  loop: "{{ opensearch_security_users }}"
+  loop: "{{ opensearch_security_roles_mapping | dict2items }}"
   loop_control:
-    label: "{{ item.name }} -> {{ item.role }}"
+    label: "{{ item.key }}"
   when: opensearch_security_enabled

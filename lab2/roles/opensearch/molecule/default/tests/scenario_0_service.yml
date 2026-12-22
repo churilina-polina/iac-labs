@@ -31,11 +31,17 @@
       - "'opensearch-dashboards' in opensearch_s0_system.results[1].stdout_lines"
     quiet: true
 
+# После перезагрузки systemd уже показывает active, а security plugin ещё
+# инициализируется и отвечает 503. Ждём, пока он начнёт проверять доступ.
 - name: "S0 | Assert anonymous request is rejected"
   ansible.builtin.uri:
     url: "{{ api_url }}/"
     force_basic_auth: false
     status_code: 401
+  register: opensearch_s0_anonymous
+  until: opensearch_s0_anonymous.status == 401
+  retries: 30
+  delay: 5
 
 - name: "S0 | Assert wrong password is rejected"
   ansible.builtin.uri:

@@ -1,6 +1,6 @@
 # Роли security plugin в формате roles.yml OpenSearch.
 # Роль читает этот файл и применяет каждую роль через Security REST API (PUT .../roles/<имя>).
-# Свой набор ролей можно передать через opensearch_security_roles_file.
+# Свой набор файлов можно передать через opensearch_security_config_dir.
 
 # Только запись в data stream. Кластерное indices:data/write/bulk обязательно:
 # без него плагин безопасности отклоняет даже запись одного документа.

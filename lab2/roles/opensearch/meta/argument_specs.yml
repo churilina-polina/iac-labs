@@ -73,15 +73,13 @@ argument_specs:
         type: int
       opensearch_logs_template_replicas:
         type: str
-      opensearch_security_roles_file:
+      opensearch_security_config_dir:
         type: str
-        default: security/roles.yml.j2
-        description: Файл с ролями security plugin в формате roles.yml (шаблон роли или абсолютный путь)
-      opensearch_security_users:
-        type: list
-        elements: dict
-        no_log: true
-        description: Пользователи (name, password, role)
+        default: security
+        description: >-
+          Каталог с файлами модели прав в формате security plugin
+          (roles.yml.j2, internal_users.yml.j2, roles_mapping.yml.j2):
+          шаблоны роли или абсолютный путь к своему каталогу
       opensearch_logs_writer_password:
         type: str
         no_log: true
