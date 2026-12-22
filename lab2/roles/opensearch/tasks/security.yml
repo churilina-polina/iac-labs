@@ -14,25 +14,25 @@
         url: "{{ opensearch_security_api_url }}/roles"
       register: opensearch_current_roles
 
-    - name: Create or update security roles
+    - name: Create or update security roles from roles file
       ansible.builtin.uri:
-        url: "{{ opensearch_security_api_url }}/roles/{{ item.name }}"
+        url: "{{ opensearch_security_api_url }}/roles/{{ item.key }}"
         method: PUT
         status_code: [200, 201]
         body_format: json
         body:
-          cluster_permissions: "{{ item.cluster_permissions | default([]) }}"
-          index_permissions: "{{ item.index_permissions | default([]) }}"
+          cluster_permissions: "{{ item.value.cluster_permissions | default([]) }}"
+          index_permissions: "{{ item.value.index_permissions | default([]) }}"
       changed_when: true
-      loop: "{{ opensearch_security_roles }}"
+      loop: "{{ opensearch_security_roles | dict2items }}"
       loop_control:
-        label: "{{ item.name }}"
+        label: "{{ item.key }}"
       # API дополняет index_permissions пустыми fls и masked_fields, для сравнения добавляем их и мы
       when: >-
-        item.name not in opensearch_current_roles.json
-        or opensearch_current_roles.json[item.name].cluster_permissions != item.cluster_permissions | default([])
-        or opensearch_current_roles.json[item.name].index_permissions
-        != item.index_permissions | default([]) | map('combine', {'fls': [], 'masked_fields': []}) | list
+        item.key not in opensearch_current_roles.json
+        or opensearch_current_roles.json[item.key].cluster_permissions != item.value.cluster_permissions | default([])
+        or opensearch_current_roles.json[item.key].index_permissions
+        != item.value.index_permissions | default([]) | map('combine', {'fls': [], 'masked_fields': []}) | list
 
     # Хеш пароля сравнить нельзя, поэтому проверяем, что с этим паролем можно войти.
     # 401 означает, что пользователя нет или пароль другой, тогда пользователя надо записать.

@@ -67,30 +67,9 @@ opensearch_logs_template_replicas: "0"
 # Тело шаблона (поля и маппинг) лежит в templates/logs-index-template.json.j2
 
 # ---------- Ролевая модель (Security REST API) ----------
-opensearch_security_roles:
-  # Только запись в data stream. Кластерное indices:data/write/bulk обязательно:
-  # без него плагин безопасности отклоняет даже запись одного документа.
-  - name: logs_writer
-    cluster_permissions:
-      - "indices:data/write/bulk"
-    index_permissions:
-      - index_patterns:
-          - "{{ opensearch_logs_data_stream }}"
-        allowed_actions:
-          - "indices:data/write/index"
-          - "indices:data/write/bulk*"
-  # Только чтение индексов logs*
-  - name: logs_reader
-    index_permissions:
-      - index_patterns:
-          - "logs*"
-        allowed_actions:
-          - read
-  # Информация о кластере и изменение настроек, без доступа к данным индексов
-  - name: cluster_admin
-    cluster_permissions:
-      - cluster_monitor
-      - "cluster:admin/settings/update"
+# Роли описаны в отдельном файле в формате roles.yml OpenSearch.
+# Это шаблон роли (templates/security/roles.yml.j2) или абсолютный путь к своему файлу.
+opensearch_security_roles_file: security/roles.yml.j2
 
 # У каждого пользователя своя роль, сопоставление создаётся через role mapping
 opensearch_security_users:

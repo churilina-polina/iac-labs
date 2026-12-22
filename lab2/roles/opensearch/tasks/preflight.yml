@@ -40,3 +40,13 @@
   loop_control:
     label: "{{ item.name }}"
   when: opensearch_security_enabled
+
+- name: Assert every user is assigned a role from the roles file
+  ansible.builtin.assert:
+    that: item.role in opensearch_security_roles
+    fail_msg: "Роли {{ item.role }} пользователя {{ item.name }} нет в {{ opensearch_security_roles_file }}"
+    quiet: true
+  loop: "{{ opensearch_security_users }}"
+  loop_control:
+    label: "{{ item.name }} -> {{ item.role }}"
+  when: opensearch_security_enabled

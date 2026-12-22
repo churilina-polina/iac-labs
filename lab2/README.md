@@ -32,7 +32,8 @@ lab2/
     │   ├── data_stream.yml         # новое: шаблон индекса и data stream logs
     │   └── security.yml            # новое: роли, пользователи, role mapping
     ├── templates/
-    │   └── logs-index-template.json.j2  # новое: тело шаблона индекса для logs
+    │   ├── logs-index-template.json.j2  # новое: тело шаблона индекса для logs
+    │   └── security/roles.yml.j2   # новое: роли security plugin в формате roles.yml
     └── molecule/default/           # новое: сценарий Molecule
         ├── molecule.yml            # последовательность шагов и настройки
         ├── create.yml, destroy.yml # VM через Lima
@@ -52,6 +53,8 @@ lab2/
 | `logs_reader` | `logs_reader_user` | нет | `logs*`: `read` |
 | `cluster_admin` | `cluster_admin_user` | `cluster_monitor`, `cluster:admin/settings/update` | нет |
 
+Роли описаны в отдельном файле [roles.yml.j2](roles/opensearch/templates/security/roles.yml.j2) в том же формате, что и `roles.yml` у security plugin OpenSearch. Роль рендерит этот файл, сравнивает каждую роль с тем, что уже есть в кластере, и через `PUT _plugins/_security/api/roles/<имя>` применяет только те, что отличаются. Чтобы задать свой набор ролей, достаточно указать путь к своему файлу в `opensearch_security_roles_file`, задачи менять не нужно. Перед запуском preflight проверяет, что роль каждого пользователя есть в этом файле.
+
 **Почему у роли записи есть кластерное право.** `indices:data/write/bulk` здесь обязательно: без него плагин безопасности отклоняет даже запись одного документа (ответ 403). Читать данные и управлять кластером оно не позволяет, и сценарий 1 это проверяет.
 
 **Шаблон индекса** `logs` задаёт для data stream `logs` поле времени `@timestamp`, 0 реплик (на одном узле их негде разместить) и заранее описанные поля `@timestamp`, `message`, `level`. Настройка `dynamic: false` означает, что новые поля сохраняются в документе, но не меняют маппинг. Так роли записи не нужно право администрирования индекса `indices:admin/mapping/put`.
@@ -66,7 +69,7 @@ lab2/
 | `opensearch_logs_template_name` | `logs` | Имя шаблона индекса |
 | `opensearch_logs_template_priority` | `200` | Выше встроенных шаблонов, чтобы при совпадении паттернов применялся этот |
 | `opensearch_logs_template_replicas` | `"0"` | На одном узле с одной репликой кластер был бы `yellow`. На нескольких узлах значение стоит увеличить |
-| `opensearch_security_roles` | три роли выше | Модель прав можно менять без правки задач |
+| `opensearch_security_roles_file` | `security/roles.yml.j2` | Файл с ролями в формате `roles.yml`: шаблон из роли или абсолютный путь к своему файлу |
 | `opensearch_security_users` | три пользователя выше | Имя, пароль и роль каждого пользователя |
 | `opensearch_logs_writer_password`, `opensearch_logs_reader_password`, `opensearch_cluster_admin_password` | `""` (обязательны) | Значений по умолчанию нет намеренно: без явно заданного пароля роль останавливается на preflight-проверке |
 

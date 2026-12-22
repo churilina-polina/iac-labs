@@ -73,10 +73,10 @@ argument_specs:
         type: int
       opensearch_logs_template_replicas:
         type: str
-      opensearch_security_roles:
-        type: list
-        elements: dict
-        description: Роли security plugin (name, cluster_permissions, index_permissions)
+      opensearch_security_roles_file:
+        type: str
+        default: security/roles.yml.j2
+        description: Файл с ролями security plugin в формате roles.yml (шаблон роли или абсолютный путь)
       opensearch_security_users:
         type: list
         elements: dict
