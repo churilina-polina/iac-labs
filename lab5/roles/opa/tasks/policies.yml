@@ -1,5 +1,6 @@
 ---
-# Перезапуск не нужен: OPA запущен с --watch и сам подхватит изменения
+# OPA перечитает политики после перезапуска. Handler срабатывает в конце роли,
+# то есть только если проверка opa check ниже прошла
 - name: Copy Rego policies
   ansible.builtin.copy:
     src: "{{ opa_policies_src }}"
@@ -8,6 +9,7 @@
     group: "{{ opa_user }}"
     mode: "0644"
     directory_mode: "0755"
+  notify: Restart opa
 
 - name: Validate policies with opa check
   ansible.builtin.command:

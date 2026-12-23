@@ -65,19 +65,19 @@ lab5/
 |---|---|
 | `install.yml` | Создаёт системного пользователя `opa`, скачивает бинарник нужной архитектуры с GitHub Releases и сверяет его SHA-256 с файлом `.sha256` из того же релиза |
 | `policies.yml` | Копирует `policies/` в `/etc/opa/policies` и проверяет их `opa check --strict` прямо на сервере |
-| `opensearch_data.yml` | Читает роли и группы действий через Security REST API под `admin` и записывает их в `/var/lib/opa/data/{roles,action_groups}/data.json` |
+| `opensearch_data.yml` | Читает роли и группы действий (Security REST API) и список data streams (`GET _data_stream`) под `admin` и записывает их в `/var/lib/opa/data/{roles,action_groups,data_streams}/data.json` |
 | `service.yml` | Ставит unit из шаблона [opa.service.j2](roles/opa/templates/opa.service.j2) и запускает сервис |
 | `verify.yml` | Ждёт `/health` и проверяет, что данные OpenSearch загрузились в `data.opensearch` |
 
 OPA запускается так (из unit-файла):
 
 ```
-opa run --server --addr 127.0.0.1:8181 --log-level info --disable-telemetry --watch \
+opa run --server --addr 127.0.0.1:8181 --log-level info --disable-telemetry \
   /etc/opa/policies opensearch:/var/lib/opa/data
 ```
 
-- Префикс `opensearch:` кладёт файлы данных в `data.opensearch`, поэтому в политиках роли доступны как `data.opensearch.roles`, а группы действий как `data.opensearch.action_groups`.
-- `--watch` перечитывает политики и данные при изменении файлов, поэтому после выгрузки перезапуск не нужен.
+- Префикс `opensearch:` кладёт файлы данных в `data.opensearch`, поэтому в политиках роли доступны как `data.opensearch.roles`, группы действий как `data.opensearch.action_groups`, а data streams как `data.opensearch.data_streams`.
+- Политики и данные OPA читает при старте. Если они изменились, роль перезапускает сервис через handler. Handler срабатывает в конце роли, то есть только после того, как `opa check` принял новые политики.
 - API у OPA без аутентификации, поэтому он слушает только `127.0.0.1` внутри VM. На Mac Lima пробрасывает только этот порт ([lima-vm.yaml](lima-vm.yaml)).
 
 Данные из OpenSearch я записываю в файлы, а не отправляю через `PUT /v1/data`. Так они переживают перезапуск OPA, `copy` меняет файл только при расхождении, а записывать данные в OPA через API не требуется.
@@ -134,13 +134,17 @@ opa run --server --addr 127.0.0.1:8181 --log-level info --disable-telemetry --wa
 - `within(p, prefix)`: шаблон целиком лежит внутри пространства, например `indices:data/write/bulk*` внутри `indices:data/write`;
 - `overlaps(p, prefix)`: шаблон задевает хотя бы одно действие из пространства. Так `*`, `indices:*` и `indices:data/*` распознаются как дающие чтение.
 
+Второе использование данных OpenSearch — список data streams. Политика записи проверяет по нему, что `logs` в кластере действительно data stream, а не обычный индекс с таким именем.
+
 ### Правила
 
 | Роль | Разрешено | Нарушение |
 |---|---|---|
-| Запись (`writer.rego`) | Шаблон индексов ровно `logs`; все действия, и кластерные, и индексные, внутри `indices:data/write` | Любой другой шаблон, в том числе `logs*`; действие, задевающее `indices:data/read` (чтение) или `cluster:` (права на кластер); любое другое действие, например `indices:admin/mapping/put` из группы `write`; отсутствие права записи в `logs` |
+| Запись (`writer.rego`) | Шаблон индексов ровно `logs`; все действия, и кластерные, и индексные, внутри `indices:data/write` | Любой другой шаблон, в том числе `logs*`; действие, задевающее `indices:data/read` (чтение) или `cluster:` (права на кластер); любое другое действие, например `indices:admin/mapping/put` из группы `write`; отсутствие права записи в `logs`; `logs` нет среди data streams OpenSearch |
 | Чтение (`reader.rego`) | Шаблоны внутри `logs*` (`logs`, `logs*`, `logs-2026*`); действия внутри `indices:data/read` и запросы метаданных, которые ничего не меняют (поля маппинга, `resolve/index`, просмотр алиасов) | Шаблон шире `logs*` или регулярное выражение; запись; права на кластер; отсутствие права чтения |
-| Администратор кластера (`cluster_admin.rego`) | Кластерные действия; должна покрывать `cluster:monitor/health` (информация) и `cluster:admin/settings/update` (настройки) | Любое действие, задевающее `indices:data`, в кластерных или индексных правах (например `cluster_composite_ops`, `indices_all`, `*`); отсутствие одного из двух обязательных прав |
+| Администратор кластера (`cluster_admin.rego`) | В кластерных правах только действия `cluster:*`; должна покрывать `cluster:monitor/health` (информация) и `cluster:admin/settings/update` (настройки); в индексных правах только просмотр состояния `indices:monitor/*` | Действие с данными (`indices:data`) где угодно (например `cluster_composite_ops`, `indices_all`, `*`); не кластерное действие в кластерных правах; любое индексное право кроме `indices:monitor/*`, например `indices:admin/delete`, которое удаляет индексы вместе с данными; отсутствие одного из двух обязательных прав |
+
+Для всех трёх ролей нарушением считаются непустые `tenant_permissions`. Это доступ к тенантам OpenSearch Dashboards, через него можно читать и менять сохранённые объекты Dashboards в обход `index_permissions`. По заданию ни одной из ролей он не нужен.
 
 Кластерное `indices:data/write/bulk` у роли записи разрешено, потому что без него OpenSearch не принимает даже один документ (выяснилось во второй лабе). Оно лежит внутри `indices:data/write`, поэтому отдельного исключения в политике не понадобилось.
 
@@ -153,21 +157,21 @@ opa run --server --addr 127.0.0.1:8181 --log-level info --disable-telemetry --wa
 | `writer_ok.json` | роль `logs_writer` из OpenSearch | разрешено |
 | `writer_bad.json` | `logs*` вместо `logs`, группа `crud` (чтение + запись), `cluster_monitor` | запрещено |
 | `reader_ok.json` | роль `logs_reader` из OpenSearch | разрешено |
-| `reader_bad.json` | все индексы `*`, запись документа, `cluster_composite_ops` | запрещено |
+| `reader_bad.json` | все индексы `*`, запись документа, `cluster_composite_ops`, права на тенант Dashboards | запрещено |
 | `cluster_admin_ok.json` | роль `cluster_admin` из OpenSearch | разрешено |
-| `cluster_admin_bad.json` | `cluster_all` и поиск по данным в кластерных правах, `indices_all` на все индексы | запрещено |
+| `cluster_admin_bad.json` | `cluster_all` и поиск по данным в кластерных правах, `indices:monitor/stats` и `indices:admin/delete` на все индексы | запрещено |
 
 [check-inputs.sh](scripts/check-inputs.sh) отправляет каждый файл в нужную политику (по началу имени) и сравнивает `allow` с ожиданием (по окончанию `_ok` / `_bad`).
 
 ## Часть 3. Тесты политик
 
-В [roles_test.rego](tests/roles_test.rego) 19 модульных тестов. Группы действий в них — фрагмент встроенных групп OpenSearch, подставленный через `with data.opensearch.action_groups`, поэтому тесты не зависят от кластера.
+В [roles_test.rego](tests/roles_test.rego) 23 модульных теста. Данные OpenSearch в них подставляются через `with data.opensearch`: фрагмент встроенных групп действий и data stream `logs`. Поэтому тесты не зависят от кластера.
 
 | Политика | Что проверяют |
 |---|---|
-| writer | правильная роль проходит; добавленное чтение, `cluster_all`, шаблон `logs*`, `mapping/put` из группы `write`, роль без записи, неизвестная группа ловятся |
-| reader | правильная роль проходит; `cluster_composite_ops_ro` разрешена; `crud`, `cluster_composite_ops`, шаблон `*`, `cluster_monitor` ловятся |
-| cluster_admin | правильная роль проходит; `cluster_composite_ops`, `indices:*` на индексы, роль без права менять настройки ловятся |
+| writer | правильная роль проходит; добавленное чтение, `cluster_all`, шаблон `logs*`, `mapping/put` из группы `write`, роль без записи, неизвестная группа ловятся; если `logs` нет среди data streams, правильная роль тоже запрещается |
+| reader | правильная роль проходит; `cluster_composite_ops_ro` разрешена; `crud`, `cluster_composite_ops`, шаблон `*`, `cluster_monitor`, права на тенант ловятся |
+| cluster_admin | правильная роль проходит; `indices:monitor/stats` на индексы разрешено; `cluster_composite_ops`, `indices:*` и `indices:admin/delete` на индексы, роль без права менять настройки ловятся |
 | report | все три роли проходят; отсутствующая в OpenSearch роль отмечается как нарушение |
 
 Большинство тестов проверяют не только то, что роль запрещена, но и конкретное сообщение о нарушении. Так тест не пройдёт, если роль запрещена по другой причине.
@@ -201,7 +205,7 @@ curl -s localhost:8181/v1/data/roles/report | jq             # роли из Ope
 
 ### Развёртывание
 
-Первый прогон `site.yml`: роль `opensearch`, затем `opa`.
+Первый прогон `site.yml`: роль `opensearch`, затем `opa`. На скриншоте часть с OPA: из OpenSearch выгружены роли, группы действий и data streams, в конце handler перезапустил OPA с новыми политиками и данными.
 
 ![развёртывание OPA](images/02-playbook-opa.jpg)
 
@@ -214,6 +218,8 @@ OPA работает как systemd-сервис от пользователя `
 ![systemctl status opa](images/04-systemd.jpg)
 
 ### Данные из OpenSearch в OPA
+
+Три настоящие роли, группы действий (26 штук, видно, во что раскрываются `read` и `crud`) и data stream `logs`:
 
 ![данные OpenSearch в OPA](images/05-opensearch-data.jpg)
 
@@ -242,7 +248,7 @@ OPA работает как systemd-сервис от пользователя `
 
 ```
 OK   cluster_admin_bad    policy=cluster_admin allow=false expected=false
-       - индексное право "indices:*" даёт доступ к данным индексов
+       - индексное право "indices:admin/delete" не нужно: на индексы разрешён только просмотр состояния (indices:monitor/*)
        - кластерное право "indices:data/read/search" даёт доступ к данным индексов
 OK   cluster_admin_ok     policy=cluster_admin allow=true  expected=true
 OK   reader_bad           policy=reader        allow=false expected=false
@@ -250,6 +256,7 @@ OK   reader_bad           policy=reader        allow=false expected=false
        - кластерное право "indices:admin/aliases*" не относится к чтению
        - кластерное право "indices:data/write/bulk" даёт запись
        - кластерное право "indices:data/write/reindex" даёт запись
+       - права на тенанты Dashboards ["global_tenant"] этой роли не нужны
        - шаблон индексов "*" выходит за пределы logs*
 OK   reader_ok            policy=reader        allow=true  expected=true
 OK   writer_bad           policy=writer        allow=false expected=false
@@ -263,7 +270,7 @@ OK   writer_bad           policy=writer        allow=false expected=false
 OK   writer_ok            policy=writer        allow=true  expected=true
 ```
 
-У `cluster_admin_bad` нет нарушения про обязательные права: `cluster_all` (`cluster:*`) покрывает и `cluster:monitor/health`, и `cluster:admin/settings/update`. Нарушения только в доступе к данным, как и должно быть. По `writer_bad` видно, как раскрываются группы: `crud` превратилась в действия групп `read` и `write`, и каждое лишнее действие названо отдельно.
+У `cluster_admin_bad` нет нарушения про обязательные права: `cluster_all` (`cluster:*`) покрывает и `cluster:monitor/health`, и `cluster:admin/settings/update`. `indices:monitor/stats` тоже прошло, это просмотр состояния индексов. Нарушения только там, где роль выходит за свои рамки: поиск по данным и удаление индексов. По `writer_bad` видно, как раскрываются группы: `crud` превратилась в действия групп `read` и `write`, и каждое лишнее действие названо отдельно.
 
 ![проверка входных данных](images/08-inputs.jpg)
 
@@ -295,17 +302,19 @@ OPA нашёл нарушения: группа `read` раскрылась в �
 
 **Грабля 4: пропадал `allow`.** Когда роль нарушала политику, в ответе OPA поля `allow` не было вовсе: правило без `default` при ложном условии просто не определено. Теперь в каждой политике `default allow := false`.
 
+**Грабля 5: `--watch` подхватывал политики наполовину.** Сначала OPA был запущен с `--watch` и сам перечитывал файлы при изменении. Когда я добавила проверку data streams и прав на тенанты, Ansible копировал политики по одному файлу. OPA увидел новый `cluster_admin.rego` раньше обновлённого `lib.rego`, получил ошибку компиляции и остался на старых политиках. Новый каталог `data_streams` он тоже не заметил: `--watch` следит только за каталогами, которые были при старте. Теперь OPA читает всё при старте, а роль перезапускает его через handler после `opa check`.
+
 ## Выводы
 
 - OPA развёрнут кодом: роль `opa` ставит проверенный по SHA-256 бинарник как systemd-сервис, раскладывает политики и данные из OpenSearch. Повторный прогон даёт `changed=0`.
-- Три политики проверяют роли записи, чтения и администратора кластера по требованиям задания. Группы действий раскрываются по данным из того же кластера, поэтому `read`, `crud` или `cluster_all` проверяются по тому, что они реально разрешают.
-- 19 модульных тестов, 6 входных файлов и проверка трёх настоящих ролей из OpenSearch проходят. Изменение роли в обход Ansible OPA находит.
+- Три политики проверяют роли записи, чтения и администратора кластера по требованиям задания. Группы действий раскрываются по данным из того же кластера, поэтому `read`, `crud` или `cluster_all` проверяются по тому, что они реально разрешают. По тем же данным проверяется, что `logs` действительно data stream.
+- 23 модульных теста, 6 входных файлов и проверка трёх настоящих ролей из OpenSearch проходят. Изменение роли в обход Ansible OPA находит.
 
 Ограничения:
 
 - Данные в OPA обновляются при прогоне Ansible, а не сразу после изменения роли в OpenSearch.
 - API OPA без аутентификации, поэтому он доступен только с localhost.
-- Политики проверяют `cluster_permissions` и `index_permissions`. Права на тенанты Dashboards и ограничения DLS/FLS не проверяются.
+- Политики проверяют `cluster_permissions`, `index_permissions` и `tenant_permissions`. Ограничения DLS/FLS и маскирование полей не проверяются: они только сужают доступ, а не расширяют его.
 - Шаблоны со звёздочкой в середине (`indices:*/write`) разбираются по части до первой звёздочки, то есть строже, чем на самом деле.
 
 ## Про инструменты

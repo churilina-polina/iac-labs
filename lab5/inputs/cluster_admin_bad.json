@@ -4,7 +4,7 @@
     "index_permissions": [
       {
         "index_patterns": ["*"],
-        "allowed_actions": ["indices_all"]
+        "allowed_actions": ["indices:monitor/stats", "indices:admin/delete"]
       }
     ]
   }

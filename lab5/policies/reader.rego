@@ -67,6 +67,10 @@ violation(scope, a) := sprintf("%s право %q даёт запись", [scope,
 	lib.overlaps(a, "cluster:")
 } else := sprintf("%s право %q не относится к чтению", [scope, a])
 
+deny contains msg if {
+	some msg in lib.tenant_violations(input.role)
+}
+
 default allow := false
 
 allow if count(deny) == 0

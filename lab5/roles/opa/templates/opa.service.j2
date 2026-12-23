@@ -8,12 +8,11 @@ Wants=network-online.target
 [Service]
 User={{ opa_user }}
 Group={{ opa_user }}
-# --watch: политики и данные перечитываются при изменении файлов, перезапуск не нужен
+# Политики и данные читаются при старте. Ansible перезапускает сервис, когда они меняются
 ExecStart={{ opa_binary_path }} run --server \
   --addr {{ opa_listen_address }}:{{ opa_port }} \
   --log-level {{ opa_log_level }} \
   --disable-telemetry \
-  --watch \
   {{ opa_policies_dir }} \
   {{ opa_data_prefix }}:{{ opa_data_dir }}
 Restart=on-failure

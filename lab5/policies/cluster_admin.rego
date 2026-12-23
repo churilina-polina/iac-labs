@@ -15,17 +15,28 @@ deny contains msg if {
 	msg := sprintf("неизвестная группа действий %q", [g])
 }
 
+# В кластерных правах допустимы только действия над кластером (cluster:*)
 deny contains msg if {
 	some a in lib.cluster_actions(input.role)
-	lib.overlaps(a, "indices:data")
-	msg := sprintf("кластерное право %q даёт доступ к данным индексов", [a])
+	not lib.within(a, "cluster:")
+	msg := violation("кластерное", a, "не относится к кластеру")
 }
 
+# На индексы роль может только смотреть состояние (indices:monitor/*):
+# индексное администрирование вроде indices:admin/delete уничтожает данные
 deny contains msg if {
 	some perm in lib.index_permissions(input.role)
 	some a in lib.index_actions(perm)
+	not lib.within(a, "indices:monitor")
+	msg := violation("индексное", a, "не нужно: на индексы разрешён только просмотр состояния (indices:monitor/*)")
+}
+
+violation(scope, a, _) := sprintf("%s право %q даёт доступ к данным индексов", [scope, a]) if {
 	lib.overlaps(a, "indices:data")
-	msg := sprintf("индексное право %q даёт доступ к данным индексов", [a])
+}
+
+violation(scope, a, reason) := sprintf("%s право %q %s", [scope, a, reason]) if {
+	not lib.overlaps(a, "indices:data")
 }
 
 deny contains msg if {
@@ -37,6 +48,10 @@ deny contains msg if {
 granted(action) if {
 	some a in lib.cluster_actions(input.role)
 	lib.covers(a, action)
+}
+
+deny contains msg if {
+	some msg in lib.tenant_violations(input.role)
 }
 
 default allow := false

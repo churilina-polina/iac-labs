@@ -33,5 +33,6 @@
     group: "{{ opa_user }}"
     mode: "0640"
   loop: "{{ opa_opensearch_export.results }}"
+  notify: Restart opa
   loop_control:
     label: "{{ item.item.key }}"

@@ -79,3 +79,15 @@ role_kinds := {
 default opensearch_roles := {}
 
 opensearch_roles := data.opensearch.roles
+
+# Имена data streams, выгруженные из OpenSearch (GET _data_stream)
+default data_stream_names := []
+
+data_stream_names := [s.name | some s in data.opensearch.data_streams.data_streams]
+
+# Доступ к тенантам Dashboards ни одной из трёх ролей по заданию не нужен,
+# а через него можно выдать права в обход index_permissions
+tenant_violations(role) := {msg |
+	some t in object.get(role, "tenant_permissions", [])
+	msg := sprintf("права на тенанты Dashboards %v этой роли не нужны", [object.get(t, "tenant_patterns", [])])
+}

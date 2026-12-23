@@ -31,6 +31,12 @@ deny contains msg if {
 	msg := violation("индексное", a)
 }
 
+# logs должен быть именно data stream, а не обычным индексом: проверяем по данным OpenSearch
+deny contains msg if {
+	not data_stream in lib.data_stream_names
+	msg := sprintf("%q не является data stream в OpenSearch", [data_stream])
+}
+
 deny contains "роль не даёт права записи в data stream logs" if {
 	not grants_write
 }
@@ -48,6 +54,10 @@ violation(scope, a) := sprintf("%s право %q даёт чтение данн�
 	lib.overlaps(a, "cluster:")
 } else := sprintf("%s право %q не относится к записи", [scope, a]) if {
 	not lib.within(a, write_space)
+}
+
+deny contains msg if {
+	some msg in lib.tenant_violations(input.role)
 }
 
 default allow := false

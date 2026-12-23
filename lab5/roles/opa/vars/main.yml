@@ -20,3 +20,4 @@ opa_api_url: "http://{{ opa_listen_address }}:{{ opa_port }}"
 opa_opensearch_exports:
   roles: /_plugins/_security/api/roles
   action_groups: /_plugins/_security/api/actiongroups
+  data_streams: /_data_stream
