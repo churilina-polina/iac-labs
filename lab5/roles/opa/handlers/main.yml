@@ -1,0 +1,6 @@
+---
+- name: Restart opa
+  ansible.builtin.systemd_service:
+    name: opa
+    state: restarted
+    daemon_reload: true

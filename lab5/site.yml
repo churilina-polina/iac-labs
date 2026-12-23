@@ -1,0 +1,12 @@
+---
+- name: Deploy OpenSearch with security roles
+  hosts: opensearch
+  become: true
+  roles:
+    - opensearch
+
+- name: Deploy OPA with role policies
+  hosts: opa
+  become: true
+  roles:
+    - opa

@@ -1,0 +1,11 @@
+{
+  "role": {
+    "cluster_permissions": ["indices:data/write/bulk", "cluster_monitor"],
+    "index_permissions": [
+      {
+        "index_patterns": ["logs*"],
+        "allowed_actions": ["crud"]
+      }
+    ]
+  }
+}

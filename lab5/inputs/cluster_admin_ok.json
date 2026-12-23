@@ -1,0 +1,5 @@
+{
+  "role": {
+    "cluster_permissions": ["cluster_monitor", "cluster:admin/settings/update"]
+  }
+}

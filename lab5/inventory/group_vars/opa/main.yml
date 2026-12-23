@@ -1,0 +1,5 @@
+---
+# OpenSearch на этой же VM, данные берём под администратором
+opa_opensearch_url: "https://127.0.0.1:9200"
+opa_opensearch_user: admin
+opa_opensearch_password: "{{ vault_opensearch_admin_password }}"

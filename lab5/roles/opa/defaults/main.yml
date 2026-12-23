@@ -1,0 +1,17 @@
+---
+# Версия OPA и адрес, на котором слушает REST API
+opa_version: "1.23.3"
+# API без аутентификации, поэтому только localhost; на Mac порт пробрасывает Lima
+opa_listen_address: "127.0.0.1"
+opa_port: 8181
+opa_log_level: info
+
+# Каталог с политиками на управляющей машине, копируется на сервер целиком
+opa_policies_src: "{{ playbook_dir }}/policies/"
+
+# Выгрузка ролей и групп действий из OpenSearch в data.opensearch
+opa_opensearch_sync: true
+opa_opensearch_url: "https://127.0.0.1:9200"
+opa_opensearch_user: admin
+opa_opensearch_password: ""
+opa_opensearch_validate_certs: false

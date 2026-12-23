@@ -1,0 +1,38 @@
+---
+# Роли и группы действий читаются через Security REST API от имени администратора
+# и складываются в файлы, которые OPA загружает как data.opensearch.<имя>.
+- name: Read security config from OpenSearch
+  ansible.builtin.uri:
+    url: "{{ opa_opensearch_url }}{{ item.value }}"
+    url_username: "{{ opa_opensearch_user }}"
+    url_password: "{{ opa_opensearch_password }}"
+    force_basic_auth: true
+    validate_certs: "{{ opa_opensearch_validate_certs }}"
+  register: opa_opensearch_export
+  loop: "{{ opa_opensearch_exports | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Create data directories
+  ansible.builtin.file:
+    path: "{{ opa_data_dir }}/{{ item.key }}"
+    state: directory
+    owner: root
+    group: "{{ opa_user }}"
+    mode: "0750"
+  loop: "{{ opa_opensearch_exports | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+# copy меняет файл только при расхождении, поэтому повторный прогон даёт changed=0
+- name: Write OpenSearch data for OPA
+  ansible.builtin.copy:
+    content: "{{ item.json | to_nice_json(sort_keys=true) }}\n"
+    dest: "{{ opa_data_dir }}/{{ item.item.key }}/data.json"
+    owner: root
+    group: "{{ opa_user }}"
+    mode: "0640"
+  loop: "{{ opa_opensearch_export.results }}"
+  notify: Restart opa
+  loop_control:
+    label: "{{ item.item.key }}"

@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Open Policy Agent
+Documentation=https://www.openpolicyagent.org/docs/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ opa_user }}
+Group={{ opa_user }}
+# Политики и данные читаются при старте. Ansible перезапускает сервис, когда они меняются
+ExecStart={{ opa_binary_path }} run --server \
+  --addr {{ opa_listen_address }}:{{ opa_port }} \
+  --log-level {{ opa_log_level }} \
+  --disable-telemetry \
+  {{ opa_policies_dir }} \
+  {{ opa_data_prefix }}:{{ opa_data_dir }}
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
